@@ -8,8 +8,14 @@ INSTALL_DIR="$HOME/Applications"
 
 swift build -c release
 
+ICONSET=".build/AppIcon.iconset"
+rm -rf "$ICONSET"
+swiftc Sources/CheckedTodoIcon.swift Scripts/GenerateIcon/main.swift -o .build/generate-icon
+.build/generate-icon "$ICONSET"
+
 rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS"
+mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp "$(swift build -c release --show-bin-path)/TodoBar" "$APP/Contents/MacOS/TodoBar"
 

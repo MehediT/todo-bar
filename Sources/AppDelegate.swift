@@ -3,7 +3,7 @@ import SwiftUI
 
 @main
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private let store = TodoStore(service: TodoistClient(), tokenStore: KeychainTokenStore())
     private let popover = NSPopover()
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
@@ -24,8 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller.sizingOptions = .preferredContentSize
         popover.contentViewController = controller
         popover.behavior = .transient
+        popover.delegate = self
 
-        statusItem.button?.image = NSImage(systemSymbolName: "checklist", accessibilityDescription: "To-dos")
+        statusItem.button?.image = CheckedTodoIcon.menuBarImage()
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
 
@@ -36,6 +37,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !popover.isShown { showPopover() }
         return false
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        if popover.isShown { announceMenuTracking(.end) }
+    }
+
+    func popoverWillShow(_ notification: Notification) {
+        announceMenuTracking(.begin)
+    }
+
+    func popoverDidClose(_ notification: Notification) {
+        announceMenuTracking(.end)
     }
 
     @objc private func togglePopover() {
@@ -52,6 +65,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         Task { await store.refresh() }
+    }
+
+    private enum MenuTracking: String {
+        case begin = "com.apple.HIToolbox.beginMenuTrackingNotification"
+        case end = "com.apple.HIToolbox.endMenuTrackingNotification"
+    }
+
+    /// Native menus send these undocumented notifications. They keep an auto-hiding menu bar on screen.
+    private func announceMenuTracking(_ phase: MenuTracking) {
+        DistributedNotificationCenter.default().postNotificationName(
+            Notification.Name(phase.rawValue),
+            object: nil,
+            deliverImmediately: true
+        )
     }
 
     /// Never visible, but Command-V does not work in a text field without it.
