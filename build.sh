@@ -10,7 +10,7 @@ swift build -c release
 
 ICONSET=".build/AppIcon.iconset"
 rm -rf "$ICONSET"
-swiftc Sources/CheckedTodoIcon.swift Scripts/GenerateIcon/main.swift -o .build/generate-icon
+swiftc Sources/TodoListIcon.swift Scripts/GenerateIcon/main.swift -o .build/generate-icon
 .build/generate-icon "$ICONSET"
 
 rm -rf "$APP"

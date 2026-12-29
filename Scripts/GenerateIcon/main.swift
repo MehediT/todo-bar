@@ -12,7 +12,7 @@ for points in [16, 32, 128, 256, 512] {
             hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
         )!
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
-        CheckedTodoIcon.drawAppIcon(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
+        TodoListIcon.drawAppIcon(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
         NSGraphicsContext.current?.flushGraphics()
 
         let suffix = scale == 1 ? "" : "@2x"
