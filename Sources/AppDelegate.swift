@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         popover.behavior = .transient
         popover.delegate = self
 
-        statusItem.button?.image = CheckedTodoIcon.menuBarImage()
+        statusItem.button?.image = TodoListIcon.menuBarImage()
         statusItem.button?.target = self
         statusItem.button?.action = #selector(togglePopover)
 
