@@ -3,29 +3,29 @@ import SwiftUI
 struct TodoRow: View {
     let todo: Todo
     let now: Date
-    let isCompleting: Bool
-    let onComplete: () -> Void
+    let isPending: Bool
+    let onToggle: () -> Void
 
     @State private var isHoveringCheckbox = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Button(action: onComplete) {
+            Button(action: onToggle) {
                 Image(systemName: checkboxSymbol)
                     .font(.system(size: 16))
-                    .foregroundStyle(isCompleting || isHoveringCheckbox ? Color.accentColor : .secondary)
+                    .foregroundStyle(isChecked || isHoveringCheckbox ? Color.accentColor : .secondary)
                     .frame(width: 22, height: 22)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .disabled(isCompleting)
+            .disabled(isPending)
             .onHover { isHoveringCheckbox = $0 }
-            .accessibilityLabel("Valider \(String(title.characters))")
+            .accessibilityLabel("\(isCompleted ? "Décocher" : "Valider") \(String(title.characters))")
 
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .strikethrough(isCompleting)
-                    .foregroundStyle(isCompleting ? .secondary : .primary)
+                    .strikethrough(isChecked)
+                    .foregroundStyle(isChecked ? .secondary : .primary)
                     .fixedSize(horizontal: false, vertical: true)
                 if hasDetails { details }
             }
@@ -34,8 +34,13 @@ struct TodoRow: View {
         .padding(.vertical, 3)
     }
 
+    private var isCompleted: Bool { todo.completedAt != nil }
+
+    /// Shows the new state at once, while Todoist records it.
+    private var isChecked: Bool { isCompleted != isPending }
+
     private var checkboxSymbol: String {
-        if isCompleting { return "checkmark.circle.fill" }
+        if isChecked { return "checkmark.circle.fill" }
         return isHoveringCheckbox ? "checkmark.circle" : "circle"
     }
 
@@ -44,20 +49,22 @@ struct TodoRow: View {
         return (try? AttributedString(markdown: todo.title, options: options)) ?? AttributedString(todo.title)
     }
 
-    private var dueText: String? { todo.due?.text(now: now, calendar: .current) }
+    private var dateText: String? {
+        (todo.completedAt ?? todo.due)?.text(now: now, calendar: .current)
+    }
 
     private var isOverdue: Bool {
-        (todo.due?.dayOffset(from: now, calendar: .current) ?? 0) < 0
+        !isCompleted && (todo.due?.dayOffset(from: now, calendar: .current) ?? 0) < 0
     }
 
     private var hasDetails: Bool {
-        dueText != nil || todo.projectName != nil || !todo.labels.isEmpty
+        dateText != nil || todo.projectName != nil || !todo.labels.isEmpty
     }
 
     private var details: some View {
         FlowLayout(spacing: 6) {
-            if let dueText {
-                Label(dueText, systemImage: "calendar")
+            if let dateText {
+                Label(dateText, systemImage: isCompleted ? "checkmark" : "calendar")
                     .foregroundStyle(isOverdue ? Color.red : .secondary)
             }
             if let projectName = todo.projectName {

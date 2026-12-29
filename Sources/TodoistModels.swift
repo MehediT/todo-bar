@@ -11,6 +11,7 @@ struct TodoistTask: Decodable, Sendable {
     let labels: [String]
     let addedAt: String?
     let due: Due?
+    var completedAt: String?
 }
 
 struct TodoistProject: Decodable, Sendable {
@@ -26,6 +27,7 @@ struct TodoistLabel: Decodable, Sendable {
 
 struct TodoistSnapshot: Sendable {
     var tasks: [TodoistTask]
+    var completedTasks: [TodoistTask]
     let projects: [TodoistProject]
     let labels: [TodoistLabel]
 }
