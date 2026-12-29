@@ -19,7 +19,7 @@ private func sections(_ tasks: [TodoistTask]) -> [TodoSection] {
         TodoistProject(id: "inbox", name: "Inbox", inboxProject: true),
         TodoistProject(id: "work", name: "Travail", inboxProject: nil),
     ]
-    let snapshot = TodoistSnapshot(tasks: tasks, projects: projects, labels: [TodoistLabel(name: "Maison", color: "blue")])
+    let snapshot = TodoistSnapshot(tasks: tasks, completedTasks: [], projects: projects, labels: [TodoistLabel(name: "Maison", color: "blue")])
     return makeSections(from: snapshot, now: now, calendar: calendar)
 }
 
@@ -62,5 +62,24 @@ private func sections(_ tasks: [TodoistTask]) -> [TodoSection] {
     ("2027-01-05", "5 janv. 2027"),
 ] as [(String, String?)])
 func dueDateIsReadable(raw: String, expected: String?) {
-    #expect(DueDate(raw, calendar: calendar)?.text(now: now, calendar: calendar) == expected)
+    #expect(TaskDate(raw, calendar: calendar)?.text(now: now, calendar: calendar) == expected)
+}
+
+@Test func lastCompletedIsFirst() {
+    func done(_ id: String, _ completedAt: String) -> TodoistTask {
+        TodoistTask(id: id, content: id, projectId: "p", labels: [], addedAt: nil, due: nil, completedAt: completedAt)
+    }
+    let snapshot = TodoistSnapshot(
+        tasks: [],
+        completedTasks: [
+            done("yesterday", "2026-12-28T20:00:00Z"),
+            done("latest", "2026-12-29T09:30:00.5Z"),
+            done("before", "2026-12-29T09:30:00.1Z"),
+        ],
+        projects: [],
+        labels: []
+    )
+    let todos = makeCompletedTodos(from: snapshot, calendar: calendar)
+    #expect(todos.map(\.id) == ["latest", "before", "yesterday"])
+    #expect(todos.map { $0.completedAt?.text(now: now, calendar: calendar) } == ["10:30", "10:30", "Hier 21:00"])
 }

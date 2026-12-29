@@ -27,24 +27,45 @@ final class FakeTodoist: TodoistService {
 
     func closeTask(id: String, token: String) throws {
         if let failure { throw failure }
-        snapshot.withLock { $0.tasks.removeAll { $0.id == id } }
+        snapshot.withLock { Self.move(id, from: \.tasks, to: \.completedTasks, in: &$0) }
+    }
+
+    func reopenTask(id: String, token: String) throws {
+        if let failure { throw failure }
+        snapshot.withLock { Self.move(id, from: \.completedTasks, to: \.tasks, in: &$0) }
+    }
+
+    private static func move(
+        _ id: String,
+        from source: WritableKeyPath<TodoistSnapshot, [TodoistTask]>,
+        to destination: WritableKeyPath<TodoistSnapshot, [TodoistTask]>,
+        in snapshot: inout TodoistSnapshot
+    ) {
+        guard let index = snapshot[keyPath: source].firstIndex(where: { $0.id == id }) else { return }
+        let task = snapshot[keyPath: source].remove(at: index)
+        snapshot[keyPath: destination].append(task)
     }
 }
 
 private let twoTasks = TodoistSnapshot(
     tasks: ["a", "b"].map { TodoistTask(id: $0, content: $0, projectId: "p", labels: [], addedAt: nil, due: nil) },
+    completedTasks: [],
     projects: [],
     labels: []
 )
 
 @MainActor
 struct TodoStoreTests {
-    @Test func completedTodoDisappears() async {
+    @Test func todoMovesBetweenBothLists() async {
         let store = TodoStore(service: FakeTodoist(twoTasks), tokenStore: MemoryTokenStore("good"))
         await store.refresh()
         await store.complete("a")
         #expect(store.snapshot?.tasks.map(\.id) == ["b"])
-        #expect(store.completingIDs.isEmpty)
+        #expect(store.snapshot?.completedTasks.map(\.id) == ["a"])
+        await store.reopen("a")
+        #expect(store.snapshot?.tasks.map(\.id) == ["b", "a"])
+        #expect(store.snapshot?.completedTasks.isEmpty == true)
+        #expect(store.pendingIDs.isEmpty)
     }
 
     @Test func todoStaysWhenTodoistFails() async {
@@ -53,7 +74,7 @@ struct TodoStoreTests {
         await store.refresh()
         await store.complete("a")
         #expect(store.snapshot?.tasks.count == 2)
-        #expect(store.completingIDs.isEmpty)
+        #expect(store.pendingIDs.isEmpty)
         #expect(store.errorMessage != nil)
     }
 

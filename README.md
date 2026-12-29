@@ -1,6 +1,6 @@
 # Todo Bar
 
-A macOS menu bar app that shows Todoist to-dos and completes them in one click. It leaves out everything else: no favorites, no workspaces, no project tree. The interface is in French.
+A macOS menu bar app that shows Todoist to-dos and completes or reopens them in one click. It leaves out everything else: no favorites, no workspaces, no project tree. The interface is in French.
 
 ![Todo Bar panel with sample to-dos](docs/screenshot.png)
 
@@ -18,6 +18,8 @@ A macOS menu bar app that shows Todoist to-dos and completes them in one click. 
 3. Other projects
 
 In each section, the most recently created to-do comes first. Labels keep their Todoist color.
+
+The "Faits" tab lists the to-dos completed in the last 12 weeks, last completed first. Clicking one reopens it in Todoist. Single occurrences of recurring to-dos are not listed, because the Todoist endpoint leaves them out.
 
 ## Setup
 

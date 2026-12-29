@@ -5,7 +5,7 @@ import Observation
 @Observable
 final class TodoStore {
     private(set) var snapshot: TodoistSnapshot?
-    private(set) var completingIDs: Set<String> = []
+    private(set) var pendingIDs: Set<String> = []
     private(set) var errorMessage: String?
     private(set) var isLoading = false
     private(set) var isConnected = false
@@ -55,7 +55,7 @@ final class TodoStore {
         latestRefresh += 1
         token = nil
         snapshot = nil
-        completingIDs = []
+        pendingIDs = []
         errorMessage = nil
         isLoading = false
         isConnected = false
@@ -63,7 +63,7 @@ final class TodoStore {
 
     func refresh() async {
         guard let token else { return }
-        // Only the last refresh counts: an older answer could bring back a to-do completed since.
+        // Only the last refresh counts: an older answer could undo a change made since.
         latestRefresh += 1
         let refreshID = latestRefresh
         isLoading = true
@@ -81,18 +81,34 @@ final class TodoStore {
     }
 
     func complete(_ id: String) async {
-        guard let token, completingIDs.insert(id).inserted else { return }
+        await change(id, failure: "To-do non validé.") { [service] in
+            try await service.closeTask(id: id, token: $0)
+        }
+    }
+
+    func reopen(_ id: String) async {
+        await change(id, failure: "To-do non décoché.") { [service] in
+            try await service.reopenTask(id: id, token: $0)
+        }
+    }
+
+    private func change(
+        _ id: String,
+        failure: String,
+        request: (_ token: String) async throws -> Void
+    ) async {
+        guard let token, pendingIDs.insert(id).inserted else { return }
+        defer { pendingIDs.remove(id) }
 
         do {
-            try await service.closeTask(id: id, token: token)
+            try await request(token)
         } catch {
-            completingIDs.remove(id)
-            errorMessage = "To-do non validé. \(message(for: error))"
+            errorMessage = "\(failure) \(message(for: error))"
             return
         }
         snapshot?.tasks.removeAll { $0.id == id }
-        completingIDs.remove(id)
-        // A recurring to-do comes back with its next date.
+        snapshot?.completedTasks.removeAll { $0.id == id }
+        // The refresh puts it in the other list. A recurring to-do comes back with its next date.
         await refresh()
     }
 

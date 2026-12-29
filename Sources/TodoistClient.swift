@@ -19,17 +19,23 @@ enum TodoistError: Error, Equatable {
 protocol TodoistService: Sendable {
     func fetchSnapshot(token: String) async throws -> TodoistSnapshot
     func closeTask(id: String, token: String) async throws
+    func reopenTask(id: String, token: String) async throws
 }
 
 struct TodoistClient: TodoistService {
     private struct Page<Item: Decodable>: Decodable {
-        let results: [Item]
+        // Completed tasks come under "items", every other list under "results".
+        let results: [Item]?
+        let items: [Item]?
         let nextCursor: String?
     }
 
     private static let baseURL = URL(string: "https://api.todoist.com/api/v1")!
     private static let pageSize = "200"
     private static let timeout: TimeInterval = 10
+    private static let day: TimeInterval = 24 * 60 * 60
+    /// Todoist refuses a range of more than 3 months.
+    private static let completedHistory = 84 * day
 
     let session: URLSession
 
@@ -40,9 +46,14 @@ struct TodoistClient: TodoistService {
 
     func fetchSnapshot(token: String) async throws -> TodoistSnapshot {
         async let tasks: [TodoistTask] = fetchAll("tasks", token: token)
+        async let completed: [TodoistTask] = fetchAll(
+            "tasks/completed/by_completion_date", query: completedRange(), token: token
+        )
         async let projects: [TodoistProject] = fetchAll("projects", token: token)
         async let labels: [TodoistLabel] = fetchAll("labels", token: token)
-        return try await TodoistSnapshot(tasks: tasks, projects: projects, labels: labels)
+        return try await TodoistSnapshot(
+            tasks: tasks, completedTasks: completed, projects: projects, labels: labels
+        )
     }
 
     func closeTask(id: String, token: String) async throws {
@@ -50,21 +61,41 @@ struct TodoistClient: TodoistService {
         _ = try await send(url, method: "POST", token: token)
     }
 
-    private func fetchAll<Item: Decodable>(_ resource: String, token: String) async throws -> [Item] {
+    func reopenTask(id: String, token: String) async throws {
+        let url = Self.baseURL.appending(components: "tasks", id, "reopen")
+        _ = try await send(url, method: "POST", token: token)
+    }
+
+    private func completedRange() -> [URLQueryItem] {
+        // Ends tomorrow, so that a clock running late does not hide the latest to-dos.
+        let end = Date.now.addingTimeInterval(Self.day)
+        let start = Date.now.addingTimeInterval(-Self.completedHistory)
+        return [
+            URLQueryItem(name: "since", value: start.formatted(.iso8601)),
+            URLQueryItem(name: "until", value: end.formatted(.iso8601)),
+        ]
+    }
+
+    private func fetchAll<Item: Decodable>(
+        _ resource: String,
+        query filters: [URLQueryItem] = [],
+        token: String
+    ) async throws -> [Item] {
         let decoder = JSONDecoder()
         decoder.keyDecodingStrategy = .convertFromSnakeCase
         var items: [Item] = []
         var cursor: String?
 
         repeat {
-            var query = [URLQueryItem(name: "limit", value: Self.pageSize)]
+            var query = filters + [URLQueryItem(name: "limit", value: Self.pageSize)]
             if let cursor { query.append(URLQueryItem(name: "cursor", value: cursor)) }
-            let url = Self.baseURL.appending(component: resource).appending(queryItems: query)
+            let url = Self.baseURL.appending(path: resource).appending(queryItems: query)
             let data = try await send(url, method: "GET", token: token)
-            guard let page = try? decoder.decode(Page<Item>.self, from: data) else {
+            guard let page = try? decoder.decode(Page<Item>.self, from: data),
+                  let pageItems = page.results ?? page.items else {
                 throw TodoistError.unreadableResponse
             }
-            items += page.results
+            items += pageItems
             cursor = page.nextCursor
         } while cursor != nil
 

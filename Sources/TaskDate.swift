@@ -1,8 +1,14 @@
 import Foundation
 
-struct DueDate: Equatable {
+/// When a to-do is due, or when it was completed.
+struct TaskDate: Equatable {
     let date: Date
     let hasTime: Bool
+
+    init(completedAt date: Date) {
+        self.date = date
+        hasTime = true
+    }
 
     /// Todoist sends a day, a local time without zone, or a UTC time ending with "Z".
     init?(_ raw: String, calendar: Calendar) {
@@ -32,7 +38,7 @@ struct DueDate: Equatable {
         return calendar.dateComponents([.day], from: start, to: calendar.startOfDay(for: date)).day ?? 0
     }
 
-    /// Nil for a to-do due today without a time: its section already says it.
+    /// Nil for today without a time: the section already says it.
     func text(now: Date, calendar: Calendar) -> String? {
         var style = Date.FormatStyle(locale: Locale(identifier: "fr_FR"), calendar: calendar, timeZone: calendar.timeZone)
         let time = hasTime ? date.formatted(style.hour(.twoDigits(amPM: .omitted)).minute(.twoDigits)) : nil
